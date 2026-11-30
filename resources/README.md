@@ -1,6 +1,7 @@
 # Provisioned resources
 
-Each successful apply publishes one directory under `resources/dev/<app-name>/`.
-It contains the accepted request, the three rendered Terraform JSON files, the
-module revision, the safe plan summary, and the catalog Resource record.
-Terraform state and binary plans stay outside Git.
+Each provision run publishes its accepted request, three rendered Terraform
+JSON files, module revision and safe plan summary under
+`resources/dev/<app-name>/` before apply. After Azure verification, the
+workflow adds the provision result and catalog Resource record. Terraform
+state and binary plans stay outside Git.

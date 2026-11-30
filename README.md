@@ -14,11 +14,13 @@ the platform inventory in `azure/dev.json`.
    Generate step prints the request, templates, rendered files and exact
    Terraform module source.
 3. Validate initializes the provider and module dependencies and validates
-   the generated Terraform root. Plan and Provision modes use the dedicated Azure runner VM
-   managed identity and Entra-authenticated Blob state. Provision applies
-   the exact saved, create-only plan from the same run.
-4. The final step verifies ARM configuration, the private endpoint and the
-   selected role assignments. It publishes the generated files and
+   the generated Terraform root. Plan and Provision modes use the dedicated
+   Azure runner VM managed identity and Entra-authenticated Blob state.
+4. Provision publishes the generated files and safe plan summary through the
+   project GitHub connector, then applies the exact saved, create-only plan
+   from the same run. Files at this stage document the requested resources.
+5. The workflow verifies ARM configuration, the private endpoint and the
+   selected role assignments. It publishes `provision-result.json` and
    `catalog-info.yaml` under `resources/dev/<application>/`. The native
    Register Catalog step adds the resulting Resource to the project catalog.
 
