@@ -1,0 +1,14 @@
+{
+  "apmnum": "APM12345",
+  "application": "payments-demo",
+  "blob_access": "dev-team-blob:read",
+  "cosmos_access": "dev-team-cosmos:read",
+  "dept": "platform",
+  "max_instances": "40",
+  "memory_mb": "2048",
+  "mode": "apply",
+  "network_profile": "valley-dev-private",
+  "owner": "Valley_Bank",
+  "runtime": "python",
+  "workload_type": "http"
+}

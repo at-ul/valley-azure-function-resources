@@ -1,0 +1,54 @@
+{
+  "applyable": true,
+  "changes": [
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azapi_resource.function"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_cosmosdb_sql_role_assignment.cosmos[0]"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_private_endpoint.function"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_role_assignment.blob[0]"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_role_assignment.host"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_service_plan.flex"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_storage_container.deployment"
+    },
+    {
+      "actions": [
+        "create"
+      ],
+      "address": "module.function_app.azurerm_user_assigned_identity.function"
+    }
+  ],
+  "sha256": "2ecda743a5c6e47c6a9a77dc28e0638d62ce397ff6abff08a9b4d1d0a7b5b5a0"
+}
