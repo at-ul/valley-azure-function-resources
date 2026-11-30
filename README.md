@@ -46,3 +46,21 @@ Run `azure/authorize-provisioner.sh <principal-object-id>` as the sandbox owner
 to authorize the VM identity on the dev resource group, state container, and
 approved storage scopes. The workflow also requires write access to this
 repository for publication. The delegate's registration token stays on the VM.
+
+## Team inputs and platform defaults
+
+Teams choose the runtime, workload intent, approved network profile, instance
+memory, on-demand scale ceiling, and optional Blob or Cosmos container access.
+The dev profile is West US 3 and resolves to an inbound private endpoint,
+a separate Flex-delegated outbound subnet, and the platform private DNS zone.
+The request log records the resolved IDs and the Azure plan uses those values.
+Workload intent is catalog metadata. Teams configure the actual triggers,
+bindings, and HTTP authentication when deploying the application code.
+
+The platform defines the approved network inventory, host and deployment
+storage, telemetry target, state backend, and managed identity conventions.
+The PoC uses one shared dev host storage account. A production profile needs
+approved landing-zone inventory, dedicated per-app host storage, an
+authenticated HTTP ingress policy, and a deployment runner that can reach
+the private endpoint. Each application uses zero always-ready instances in
+this profile.

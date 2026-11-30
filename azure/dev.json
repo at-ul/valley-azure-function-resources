@@ -7,6 +7,7 @@
   "state_container": "tfstate",
   "host_storage": "vbidphost8ae72343",
   "insights_name": "appi-valley-idp-dev",
+  "network_profile": "valley-dev-private",
   "vnet_name": "vnet-valley-idp-dev",
   "integration_subnet": "functions-egress",
   "endpoint_subnet": "private-endpoints",

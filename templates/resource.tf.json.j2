@@ -4,6 +4,7 @@
       "source": {{ module_source | tojson }},
       "name": {{ values.compute.name | tojson }},
       "runtime": {{ values.compute.runtime | tojson }},
+      "scale": {{ values.compute.scale | tojson }},
       "tags": {{ values.tags | tojson }},
       "platform": {{ platform | tojson }},
       "connections": {{ connections | tojson }}

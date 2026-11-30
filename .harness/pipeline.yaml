@@ -10,6 +10,10 @@ pipeline:
     - {name: apmnum, type: String, value: '<+input>'}
     - {name: owner, type: String, value: '<+input>'}
     - {name: runtime, type: String, value: '<+input>'}
+    - {name: network_profile, type: String, value: '<+input>.default(valley-dev-private)'}
+    - {name: workload_type, type: String, value: '<+input>.default(unspecified)'}
+    - {name: memory_mb, type: String, value: '<+input>.default(2048)'}
+    - {name: max_instances, type: String, value: '<+input>.default(40)'}
     - {name: blob_access, type: String, value: '<+input>'}
     - {name: cosmos_access, type: String, value: '<+input>'}
     - {name: mode, type: String, value: '<+input>'}
@@ -55,7 +59,7 @@ pipeline:
                     build:
                       type: commitSha
                       spec:
-                        commitSha: 98d65016a315224d50c960d06a0269ecabf85678
+                        commitSha: 79a863becd9ad3807b7bbb24bdecd7a221440e8d
               - step:
                   name: Print request JSON and render Terraform
                   identifier: Generate
@@ -68,6 +72,10 @@ pipeline:
                       APMNUM: <+pipeline.variables.apmnum>
                       OWNER: <+pipeline.variables.owner>
                       RUNTIME: <+pipeline.variables.runtime>
+                      NETWORK_PROFILE: <+pipeline.variables.network_profile>
+                      WORKLOAD_TYPE: <+pipeline.variables.workload_type>
+                      MEMORY_MB: <+pipeline.variables.memory_mb>
+                      MAX_INSTANCES: <+pipeline.variables.max_instances>
                       BLOB_ACCESS: <+pipeline.variables.blob_access>
                       COSMOS_ACCESS: <+pipeline.variables.cosmos_access>
                       MODE: <+pipeline.variables.mode>
@@ -120,6 +128,7 @@ pipeline:
                       if [ "$MODE" = apply ]; then
                         GIT_TERMINAL_PROMPT=0 git -C resources-src push --dry-run origin HEAD:refs/heads/main
                       fi
+                      run/venv/bin/python resources-src/scripts/lifecycle.py network "$PWD/run/config"
                       terraform -chdir=run/config init -reconfigure -input=false
                       terraform -chdir=run/config plan -input=false -lock-timeout=5m -out=create.tfplan -no-color > run/plan.log 2>&1 || {
                         grep -A8 -E '^Error:|^[[:space:]]+Status:' run/plan.log || true

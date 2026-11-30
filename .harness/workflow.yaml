@@ -39,18 +39,51 @@ spec:
           enum: [python, node]
           enumNames: [Python 3.12, Node.js 22]
           default: python
+    - title: Networking and scale
+      type: object
+      required: [network_profile, workload_type, memory_mb, max_instances]
+      properties:
+        network_profile:
+          title: Network profile
+          type: string
+          enum: [valley-dev-private]
+          enumNames: [Valley development private network · West US 3]
+          default: valley-dev-private
+          description: The private-endpoints subnet handles inbound access. The functions-egress subnet handles outbound access. Both are in vnet-valley-idp-dev. The run shows the resolved subnet and DNS zone IDs.
+        workload_type:
+          title: Primary trigger in your application code
+          type: string
+          enum: [http, timer, event]
+          enumNames: [HTTP, Timer, Event or queue]
+          description: Records the intended workload for operators. Your deployment defines the actual trigger and bindings.
+        memory_mb:
+          title: Memory per instance
+          type: string
+          enum: ['512', '2048', '4096']
+          enumNames: [512 MB, 2048 MB, 4096 MB]
+          default: '2048'
+          description: Choose the memory your code needs on each Flex Consumption instance.
+        max_instances:
+          title: Maximum on-demand instances per scale group
+          type: string
+          enum: ['40', '60', '100']
+          enumNames: [40 instances, 60 instances, 100 instances]
+          default: '40'
+          description: Choose a ceiling that accounts for expected demand and downstream capacity. Azure regional quotas also apply.
     - title: Access to existing Azure resources
       type: object
       required: [blob_access, cosmos_access]
       properties:
         blob_access:
           title: Blob Storage container
+          description: Optional application data access via the Function App managed identity.
           type: string
           enum: [none, 'dev-team-blob:read', 'dev-team-blob:write']
           enumNames: [No access, Team data container (read), Team data container (read and write)]
           default: none
         cosmos_access:
           title: Cosmos DB for NoSQL container
+          description: Optional application data access via the Function App managed identity.
           type: string
           enum: [none, 'dev-team-cosmos:read', 'dev-team-cosmos:write']
           enumNames: [No access, Application items container (read), Application items container (read and write)]
@@ -84,6 +117,10 @@ spec:
           apmnum: '${{ parameters.apmnum }}'
           owner: '${{ parameters.owner }}'
           runtime: '${{ parameters.runtime }}'
+          network_profile: '${{ parameters.network_profile }}'
+          workload_type: '${{ parameters.workload_type }}'
+          memory_mb: '${{ parameters.memory_mb }}'
+          max_instances: '${{ parameters.max_instances }}'
           blob_access: '${{ parameters.blob_access }}'
           cosmos_access: '${{ parameters.cosmos_access }}'
           mode: '${{ parameters.mode }}'

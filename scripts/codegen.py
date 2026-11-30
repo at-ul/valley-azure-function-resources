@@ -14,7 +14,9 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_URL = "https://github.com/congr-atul-ations/valley-azure-function-module.git"
 REPO_URL = "https://github.com/congr-atul-ations/valley-azure-function-resources"
-FIELDS = ("application", "dept", "apmnum", "owner", "runtime", "blob_access", "cosmos_access", "mode")
+BASE_FIELDS = ("application", "dept", "apmnum", "owner", "runtime", "blob_access", "cosmos_access", "mode")
+OPTIONAL_FIELDS = ("network_profile", "workload_type", "memory_mb", "max_instances")
+FIELDS = BASE_FIELDS + OPTIONAL_FIELDS
 TEMPLATES = ("backend.tf.json.j2", "providers.tf.json.j2", "resource.tf.json.j2")
 
 
@@ -39,14 +41,25 @@ def select(value, choices, field):
 
 
 def normalize(inputs, inventory):
-    if set(inputs) != set(FIELDS):
-        raise ValueError("Request must contain exactly the fields defined on the form.")
+    if set(inputs) - set(FIELDS) or set(BASE_FIELDS) - set(inputs):
+        raise ValueError("Request is missing required fields or contains fields outside the form contract.")
     app = match(inputs["application"], r"[a-z][a-z0-9-]{1,18}[a-z0-9]", "application")
     dept = match(inputs["dept"], r"[a-z][a-z0-9-]{1,22}[a-z0-9]", "dept")
     apmnum = match(inputs["apmnum"], r"APM[0-9]{5,12}", "apmnum")
     owner = match(inputs["owner"], r"[a-zA-Z][a-zA-Z0-9_@.:-]{2,80}", "owner")
     mode = select(inputs["mode"], ("validate", "plan", "apply"), "mode")
     runtime = select(inputs["runtime"], ("python", "node"), "runtime")
+    network_profile = select(
+        inputs.get("network_profile", inventory["network_profile"]),
+        (inventory["network_profile"],),
+        "network_profile",
+    )
+    workload_type = select(
+        inputs.get("workload_type", "unspecified"), ("http", "timer", "event", "unspecified"), "workload_type"
+    )
+    memory_mb = int(select(inputs.get("memory_mb", "2048"), ("512", "2048", "4096"), "memory_mb"))
+    max_instances = int(select(inputs.get("max_instances", "40"), ("40", "60", "100"), "max_instances"))
+
 
     rg_id = f"/subscriptions/{inventory['subscription_id']}/resourceGroups/{inventory['resource_group_name']}"
     network = f"{rg_id}/providers/Microsoft.Network"
@@ -60,14 +73,21 @@ def normalize(inputs, inventory):
     cosmos_access = select(inputs["cosmos_access"], ("none", f"{db['alias']}:read", f"{db['alias']}:write"), "cosmos_access")
     suffix = hashlib.sha256(f"{inventory['subscription_id']}/dev/{app}".encode()).hexdigest()[:9]
     values = {
-        "schemaVersion": "1.0",
+        "schemaVersion": "1.1",
         "requestType": "create",
         "workflow": "azure-functions",
         "mode": mode,
         "environment": "dev",
         "application": {"name": app, "owner": owner},
         "tags": {"dept": dept, "apmnum": apmnum, "app": app, "environment": "dev", "managed-by": "harness-idp"},
-        "compute": {"name": f"vb-{app}-dev-{suffix}", "runtime": runtime, "hostingPlan": "FC1"},
+        "compute": {
+            "name": f"vb-{app}-dev-{suffix}",
+            "runtime": runtime,
+            "runtimeVersion": {"python": "3.12", "node": "22"}[runtime],
+            "hostingPlan": "FC1",
+            "workloadType": workload_type,
+            "scale": {"memory_mb": memory_mb, "max_instances": max_instances},
+        },
         "services": {
             "applicationInsights": {
                 "enabled": True,
@@ -86,6 +106,18 @@ def normalize(inputs, inventory):
         "integration_subnet_id": f"{network}/virtualNetworks/{inventory['vnet_name']}/subnets/{inventory['integration_subnet']}",
         "endpoint_subnet_id": f"{network}/virtualNetworks/{inventory['vnet_name']}/subnets/{inventory['endpoint_subnet']}",
         "app_dns_zone_id": f"{network}/privateDnsZones/privatelink.azurewebsites.net",
+    }
+    values["network"] = {
+        "profile": network_profile,
+        "region": platform["location"],
+        "resourceGroupId": platform["resource_group_id"],
+        "ingress": {
+            "mode": "private-endpoint",
+            "publicNetworkAccess": "Disabled",
+            "subnetId": platform["endpoint_subnet_id"],
+            "privateDnsZoneId": platform["app_dns_zone_id"],
+        },
+        "egress": {"mode": "vnet-integration", "subnetId": platform["integration_subnet_id"]},
     }
     connections = {}
     if blob_access != "none":
@@ -114,7 +146,11 @@ def normalize(inputs, inventory):
 
 def render(args):
     inventory = read_json(ROOT / "azure/dev.json")
-    inputs = read_json(args.input) if args.input else {field: os.environ.get(field.upper()) for field in FIELDS}
+    if args.input:
+        inputs = read_json(args.input)
+    else:
+        inputs = {field: os.environ.get(field.upper()) for field in BASE_FIELDS}
+        inputs.update({field: value for field in OPTIONAL_FIELDS if (value := os.environ.get(field.upper()))})
     values, platform, connections, state = normalize(inputs, inventory)
     module_sha = subprocess.check_output(["git", "-C", str(args.module), "rev-parse", "HEAD"], text=True).strip()
     match(module_sha, r"[a-f0-9]{40}", "module revision")

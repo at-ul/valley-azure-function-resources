@@ -6,5 +6,9 @@
   "runtime": "python",
   "blob_access": "dev-team-blob:read",
   "cosmos_access": "dev-team-cosmos:read",
-  "mode": "validate"
+  "mode": "validate",
+  "network_profile": "valley-dev-private",
+  "workload_type": "http",
+  "memory_mb": "2048",
+  "max_instances": "40"
 }
