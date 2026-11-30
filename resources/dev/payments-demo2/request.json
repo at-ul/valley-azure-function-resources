@@ -1,0 +1,60 @@
+{
+  "application": {
+    "name": "payments-demo2",
+    "owner": "Valley_Bank"
+  },
+  "compute": {
+    "hostingPlan": "FC1",
+    "name": "vb-payments-demo2-dev-71dad3418",
+    "runtime": "python",
+    "runtimeVersion": "3.12",
+    "scale": {
+      "max_instances": 40,
+      "memory_mb": 2048
+    },
+    "workloadType": "http"
+  },
+  "environment": "dev",
+  "mode": "apply",
+  "network": {
+    "egress": {
+      "mode": "vnet-integration",
+      "subnetId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.Network/virtualNetworks/vnet-valley-idp-dev/subnets/functions-egress"
+    },
+    "ingress": {
+      "mode": "private-endpoint",
+      "privateDnsZoneId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.Network/privateDnsZones/privatelink.azurewebsites.net",
+      "publicNetworkAccess": "Disabled",
+      "subnetId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.Network/virtualNetworks/vnet-valley-idp-dev/subnets/private-endpoints"
+    },
+    "profile": "valley-dev-private",
+    "region": "westus3",
+    "resourceGroupId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev"
+  },
+  "requestType": "create",
+  "schemaVersion": "1.1",
+  "services": {
+    "applicationInsights": {
+      "enabled": true,
+      "resourceId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.Insights/components/appi-valley-idp-dev"
+    },
+    "blob": {
+      "access": "read",
+      "enabled": true,
+      "resourceId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.Storage/storageAccounts/vbidpblob8ae72343/blobServices/default/containers/team-data"
+    },
+    "cosmos": {
+      "access": "read",
+      "enabled": true,
+      "resourceId": "/subscriptions/8ae72343-7bab-4f48-88d0-294356d13348/resourceGroups/rg-valley-idp-dev/providers/Microsoft.DocumentDB/databaseAccounts/vbidp-cosmos-8ae72343/dbs/appdata/colls/items"
+    }
+  },
+  "tags": {
+    "apmnum": "APM12345",
+    "app": "payments-demo2",
+    "dept": "platform",
+    "environment": "dev",
+    "managed-by": "harness-idp"
+  },
+  "workflow": "azure-functions"
+}
