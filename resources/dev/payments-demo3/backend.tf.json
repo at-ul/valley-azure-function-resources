@@ -1,0 +1,13 @@
+{
+  "terraform": {
+    "backend": {
+      "azurerm": {
+        "container_name": "tfstate",
+        "key": "azure-functions/dev/payments-demo3.tfstate",
+        "resource_group_name": "rg-valley-idp-dev",
+        "storage_account_name": "vbidptf8ae72343",
+        "use_azuread_auth": true
+      }
+    }
+  }
+}
