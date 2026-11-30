@@ -21,8 +21,7 @@ the platform inventory in `azure/dev.json`.
    from the same run. Files at this stage document the requested resources.
 5. The workflow verifies ARM configuration, the private endpoint and the
    selected role assignments. It publishes `provision-result.json` and
-   `catalog-info.yaml` under `resources/dev/<application>/`. The native
-   Register Catalog step adds the resulting Resource to the project catalog.
+   `catalog-info.yaml` under `resources/dev/<application>/`.
 
 The catalog descriptor records infrastructure ownership. The module creates
 the Function App hosting resource. Function code deployment and application

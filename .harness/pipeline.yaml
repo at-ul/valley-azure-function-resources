@@ -215,16 +215,3 @@ pipeline:
                     repository: valley-azure-function-resources
                     codeDirectory: resources-src
                     branch: main
-              - step:
-                  name: Register the Function App as an IDP Resource
-                  identifier: RegisterResource
-                  type: RegisterCatalog
-                  when:
-                    stageStatus: Success
-                    condition: <+pipeline.variables.mode> == "apply"
-                  spec:
-                    connectorRef: Valley_GitHub
-                    repository: valley-azure-function-resources
-                    organization: congr-atul-ations
-                    branch: main
-                    filePath: resources/dev/<+pipeline.variables.application>/catalog-info.yaml
