@@ -14,8 +14,8 @@ the platform inventory in `azure/dev.json`.
    Generate step prints the request, templates, rendered files and exact
    Terraform module source.
 3. Validate initializes the provider and module dependencies and validates
-   the generated Terraform root. Plan and Provision modes use a dedicated Entra service principal
-   and Entra-authenticated Blob state. Provision applies
+   the generated Terraform root. Plan and Provision modes use the dedicated Azure runner VM
+   managed identity and Entra-authenticated Blob state. Provision applies
    the exact saved, create-only plan from the same run.
 4. The final step verifies ARM configuration, the private endpoint and the
    selected role assignments. It publishes the generated files and
@@ -36,11 +36,13 @@ runtime data-plane testing are separate from provisioning.
 - The [module repository](https://github.com/congr-atul-ations/valley-azure-function-module)
   contains the reusable Terraform resources.
 
-## Azure credentials
+## Azure runner
 
-Store the sandbox service principal's application ID in the project String
-variable `Valley_Azure_Functions_Client_Id`, and its short-lived key in the
-project secret `Valley_Azure_Functions_Client_Secret` in Harness Secret Manager.
-Neither is a form input. Run `azure/authorize-provisioner.sh <application-id>`
-as the sandbox owner once to authorize the principal on this lab only.
-The workflow also requires write access to this repository for publication.
+The Developer Portal stage uses the project-scoped Docker delegate and runner
+on `vm-valley-idp-runner` in the Azure lab. The Run steps use the VM's
+system-assigned identity through Azure Instance Metadata Service.
+
+Run `azure/authorize-provisioner.sh <principal-object-id>` as the sandbox owner
+to authorize the VM identity on the dev resource group, state container, and
+approved storage scopes. The workflow also requires write access to this
+repository for publication. The delegate's registration token stays on the VM.

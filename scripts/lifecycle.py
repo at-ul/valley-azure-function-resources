@@ -43,15 +43,13 @@ def plan(root):
 
 
 def azure_token():
-    token_url = f"https://login.microsoftonline.com/{os.environ['ARM_TENANT_ID']}/oauth2/v2.0/token"
-    form = urllib.parse.urlencode({
-        "client_id": os.environ["ARM_CLIENT_ID"],
-        "client_secret": os.environ["ARM_CLIENT_SECRET"],
-        "grant_type": "client_credentials",
-        "scope": f"{AZURE}/.default",
-    }).encode()
-    request = urllib.request.Request(token_url, data=form)
-    with urllib.request.urlopen(request, timeout=30) as response:
+    query = urllib.parse.urlencode({"api-version": "2018-02-01", "resource": AZURE + "/"})
+    request = urllib.request.Request(
+        f"http://169.254.169.254/metadata/identity/oauth2/token?{query}",
+        headers={"Metadata": "true"},
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=10) as response:
         return json.load(response)["access_token"]
 
 

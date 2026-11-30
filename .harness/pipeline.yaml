@@ -18,6 +18,7 @@ pipeline:
         name: Generate and provision
         identifier: Function
         type: IDP
+        delegateSelectors: [valley-idp-runner]
         spec:
           cloneCodebase: false
           caching:
@@ -27,7 +28,7 @@ pipeline:
             os: Linux
             arch: Amd64
           runtime:
-            type: Cloud
+            type: Docker
             spec: {}
           execution:
             steps:
@@ -102,14 +103,13 @@ pipeline:
                   name: Plan and show safe Terraform changes
                   identifier: Plan
                   type: Run
+                  timeout: 10m
                   when:
                     stageStatus: Success
                     condition: <+pipeline.variables.mode> != "validate"
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
-                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
                       MODE: <+pipeline.variables.mode>
@@ -117,7 +117,6 @@ pipeline:
                       set -euo pipefail
                       umask 077
                       source resources-src/scripts/terraform-env.sh
-                      source resources-src/scripts/azure-client-credentials.sh
                       if [ "$MODE" = apply ]; then
                         GIT_TERMINAL_PROMPT=0 git -C resources-src push --dry-run origin HEAD:refs/heads/main
                       fi
@@ -134,21 +133,19 @@ pipeline:
                   name: Apply the saved plan
                   identifier: Apply
                   type: Run
+                  timeout: 35m
                   when:
                     stageStatus: Success
                     condition: <+pipeline.variables.mode> == "apply"
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
-                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
                     command: |-
                       set -euo pipefail
                       umask 077
                       source resources-src/scripts/terraform-env.sh
-                      source resources-src/scripts/azure-client-credentials.sh
                       digest="$(jq -er '.sha256' run/config/plan-summary.json)"
                       printf '%s  %s\n' "$digest" run/config/create.tfplan | sha256sum -c -
                       terraform -chdir=run/config apply -input=false -lock-timeout=5m -no-color create.tfplan > run/apply.log 2>&1 || {
@@ -166,15 +163,12 @@ pipeline:
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
-                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
                       PIPELINE_EXECUTION_ID: <+pipeline.executionId>
                     command: |-
                       set -euo pipefail
                       source resources-src/scripts/terraform-env.sh
-                      source resources-src/scripts/azure-client-credentials.sh
                       run/venv/bin/python resources-src/scripts/lifecycle.py verify "$PWD/run/config"
                       export FunctionUrl="$(jq -er '"https://" + .functionHostname' run/config/provision-result.json)"
                       bash resources-src/scripts/publish.sh "$PWD/resources-src" "$PWD/run/config"

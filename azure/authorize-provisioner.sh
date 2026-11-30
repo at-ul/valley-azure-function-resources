@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-app_id=${1:?Pass the existing sandbox Entra application client ID}
+principal=${1:?Pass the dedicated runner VM system-assigned principal object ID}
 config="$(dirname "${BASH_SOURCE[0]}")/dev.json"
 value() { jq -er "$1" "$config"; }
 subscription=$(value .subscription_id)
 tenant=$(value .tenant_id)
 rg=$(value .resource_group_name)
 [[ $(az account show --subscription "$subscription" --query tenantId -o tsv) == "$tenant" ]]
-principal=$(az ad sp show --id "$app_id" --query id -o tsv)
 [[ $principal =~ ^[[:xdigit:]-]{36}$ ]]
 
 rg_scope="/subscriptions/$subscription/resourceGroups/$rg"
