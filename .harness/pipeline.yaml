@@ -17,9 +17,12 @@ pipeline:
     - stage:
         name: Generate and provision
         identifier: Function
-        type: CI
+        type: IDP
         spec:
           cloneCodebase: false
+          caching:
+            enabled: false
+            paths: []
           platform:
             os: Linux
             arch: Amd64
@@ -102,21 +105,22 @@ pipeline:
                   when:
                     stageStatus: Success
                     condition: <+pipeline.variables.mode> != "validate"
-                  identities:
-                    ARM_OIDC_TOKEN:
-                      audience: api://AzureADTokenExchange
-                      subjectTemplate: account/{account_id}:org/{org_id}:project/{project_id}:pipeline/{pipeline_id}
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: 7ba1a2a2-9e74-41f3-a45b-b81291774368
+                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
+                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
+                      MODE: <+pipeline.variables.mode>
                     command: |-
                       set -euo pipefail
                       umask 077
                       source resources-src/scripts/terraform-env.sh
-                      : "${ARM_OIDC_TOKEN:?Harness did not issue the Azure workload identity token}"
+                      source resources-src/scripts/azure-client-credentials.sh
+                      if [ "$MODE" = apply ]; then
+                        GIT_TERMINAL_PROMPT=0 git -C resources-src push --dry-run origin HEAD:refs/heads/main
+                      fi
                       terraform -chdir=run/config init -reconfigure -input=false
                       terraform -chdir=run/config plan -input=false -lock-timeout=5m -out=create.tfplan -no-color > run/plan.log 2>&1 || {
                         grep -A8 -E '^Error:|^[[:space:]]+Status:' run/plan.log || true
@@ -133,21 +137,18 @@ pipeline:
                   when:
                     stageStatus: Success
                     condition: <+pipeline.variables.mode> == "apply"
-                  identities:
-                    ARM_OIDC_TOKEN:
-                      audience: api://AzureADTokenExchange
-                      subjectTemplate: account/{account_id}:org/{org_id}:project/{project_id}:pipeline/{pipeline_id}
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: 7ba1a2a2-9e74-41f3-a45b-b81291774368
+                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
+                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
                     command: |-
                       set -euo pipefail
                       umask 077
                       source resources-src/scripts/terraform-env.sh
-                      : "${ARM_OIDC_TOKEN:?Harness did not issue the Azure workload identity token}"
+                      source resources-src/scripts/azure-client-credentials.sh
                       digest="$(jq -er '.sha256' run/config/plan-summary.json)"
                       printf '%s  %s\n' "$digest" run/config/create.tfplan | sha256sum -c -
                       terraform -chdir=run/config apply -input=false -lock-timeout=5m -no-color create.tfplan > run/apply.log 2>&1 || {
@@ -162,21 +163,18 @@ pipeline:
                   when:
                     stageStatus: Success
                     condition: <+pipeline.variables.mode> == "apply"
-                  identities:
-                    ARM_OIDC_TOKEN:
-                      audience: api://AzureADTokenExchange
-                      subjectTemplate: account/{account_id}:org/{org_id}:project/{project_id}:pipeline/{pipeline_id}
                   spec:
                     shell: Bash
                     envVariables:
-                      ARM_CLIENT_ID: 7ba1a2a2-9e74-41f3-a45b-b81291774368
+                      ARM_CLIENT_ID: <+variable.Valley_Azure_Functions_Client_Id>
+                      ARM_CLIENT_SECRET: '<+secrets.getValue("Valley_Azure_Functions_Client_Secret")>'
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
                       PIPELINE_EXECUTION_ID: <+pipeline.executionId>
                     command: |-
                       set -euo pipefail
                       source resources-src/scripts/terraform-env.sh
-                      : "${ARM_OIDC_TOKEN:?Harness did not issue the Azure workload identity token}"
+                      source resources-src/scripts/azure-client-credentials.sh
                       run/venv/bin/python resources-src/scripts/lifecycle.py verify "$PWD/run/config"
                       export FunctionUrl="$(jq -er '"https://" + .functionHostname' run/config/provision-result.json)"
                       bash resources-src/scripts/publish.sh "$PWD/resources-src" "$PWD/run/config"
@@ -184,3 +182,16 @@ pipeline:
                     outputVariables:
                       - name: FunctionUrl
                       - name: ResourceDirectory
+              - step:
+                  name: Register the Function App as an IDP Resource
+                  identifier: RegisterResource
+                  type: RegisterCatalog
+                  when:
+                    stageStatus: Success
+                    condition: <+pipeline.variables.mode> == "apply"
+                  spec:
+                    connectorRef: Valley_GitHub
+                    repository: valley-azure-function-resources
+                    organization: congr-atul-ations
+                    branch: main
+                    filePath: resources/dev/<+pipeline.variables.application>/catalog-info.yaml

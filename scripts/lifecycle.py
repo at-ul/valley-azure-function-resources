@@ -46,8 +46,7 @@ def azure_token():
     token_url = f"https://login.microsoftonline.com/{os.environ['ARM_TENANT_ID']}/oauth2/v2.0/token"
     form = urllib.parse.urlencode({
         "client_id": os.environ["ARM_CLIENT_ID"],
-        "client_assertion": os.environ["ARM_OIDC_TOKEN"],
-        "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+        "client_secret": os.environ["ARM_CLIENT_SECRET"],
         "grant_type": "client_credentials",
         "scope": f"{AZURE}/.default",
     }).encode()
@@ -117,7 +116,7 @@ def verify(root):
     if execution:
         resource["metadata"]["links"].append({
             "title": "Harness execution",
-            "url": f"{ACCOUNT_URL}/ci/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Azure_Function/executions/{execution}/pipeline",
+            "url": f"{ACCOUNT_URL}/module/idp-admin/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Azure_Function/executions/{execution}/pipeline",
         })
     result = {"functionHostname": outputs["function_hostname"], "functionId": outputs["function_id"], "identityId": outputs["runtime_identity_id"], "ingress": "private", "verifiedGrants": outputs["connection_grants"], "executionId": execution}
     write_json(root / "catalog-info.yaml", resource)  # JSON is valid YAML.

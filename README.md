@@ -14,12 +14,13 @@ the platform inventory in `azure/dev.json`.
    Generate step prints the request, templates, rendered files and exact
    Terraform module source.
 3. Validate initializes the provider and module dependencies and validates
-   the generated Terraform root. Plan and Provision modes use the Azure
-   workload identity and Entra-authenticated Blob state. Provision applies
+   the generated Terraform root. Plan and Provision modes use a dedicated Entra service principal
+   and Entra-authenticated Blob state. Provision applies
    the exact saved, create-only plan from the same run.
 4. The final step verifies ARM configuration, the private endpoint and the
    selected role assignments. It publishes the generated files and
-   `catalog-info.yaml` under `resources/dev/<application>/`.
+   `catalog-info.yaml` under `resources/dev/<application>/`. The native
+   Register Catalog step adds the resulting Resource to the project catalog.
 
 The catalog descriptor records infrastructure ownership. The module creates
 the Function App hosting resource. Function code deployment and application
@@ -35,6 +36,11 @@ runtime data-plane testing are separate from provisioning.
 - The [module repository](https://github.com/congr-atul-ations/valley-azure-function-module)
   contains the reusable Terraform resources.
 
-The pipeline needs Harness CI Run workload identity for Azure, Azure Blob
-state access, constrained role-assignment rights at the host and selected
-Blob scopes, and Git write access to this repository for publication.
+## Azure credentials
+
+Store the sandbox service principal's application ID in the project String
+variable `Valley_Azure_Functions_Client_Id`, and its short-lived key in the
+project secret `Valley_Azure_Functions_Client_Secret` in Harness Secret Manager.
+Neither is a form input. Run `azure/authorize-provisioner.sh <application-id>`
+as the sandbox owner once to authorize the principal on this lab only.
+The workflow also requires write access to this repository for publication.
