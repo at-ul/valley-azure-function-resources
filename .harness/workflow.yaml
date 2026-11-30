@@ -3,6 +3,7 @@ kind: Workflow
 type: infrastructure
 identifier: Valley_Azure_Function
 name: Create an Azure Function App
+owner: user:account/atul.tiwari@ahead.com
 orgIdentifier: Valley_Bank
 projectIdentifier: ValleyBankInfra
 spec:
