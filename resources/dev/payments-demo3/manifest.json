@@ -1,5 +1,0 @@
-{
-  "moduleRevision": "79a863becd9ad3807b7bbb24bdecd7a221440e8d",
-  "moduleSource": "git::https://github.com/congr-atul-ations/valley-azure-function-module.git?ref=79a863becd9ad3807b7bbb24bdecd7a221440e8d",
-  "stateKey": "azure-functions/dev/payments-demo3.tfstate"
-}
