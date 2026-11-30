@@ -9,7 +9,8 @@ destination="$repo/resources/dev/$app"
 
 case "$phase" in
   plan)
-    files=(idp-input.json request.json manifest.json backend.tf.json providers.tf.json resource.tf.json plan-summary.json .terraform.lock.hcl)
+    terraform_files=(backend.tf providers.tf resource.tf)
+    files=(idp-input.json request.json manifest.json "${terraform_files[@]}" plan-summary.json .terraform.lock.hcl)
     ;;
   verified)
     files=(provision-result.json catalog-info.yaml)
@@ -20,7 +21,20 @@ case "$phase" in
     ;;
 esac
 
+for file in "${files[@]}"; do
+  if [[ ! -f "$generated/$file" ]]; then
+    printf 'Missing generated file: %s\n' "$generated/$file" >&2
+    exit 1
+  fi
+done
+
 mkdir -p "$destination"
 for file in "${files[@]}"; do
   cp -- "$generated/$file" "$destination/$file"
 done
+
+if [[ "$phase" == plan ]]; then
+  for file in "${terraform_files[@]}"; do
+    rm -f -- "$destination/$file.json"
+  done
+fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn validated Harness inputs into a Cardinal-style Terraform JSON root."""
+"""Turn validated Harness inputs into a Cardinal-style Terraform root."""
 
 import argparse
 import hashlib
@@ -17,7 +17,7 @@ REPO_URL = "https://github.com/congr-atul-ations/valley-azure-function-resources
 BASE_FIELDS = ("application", "dept", "apmnum", "owner", "runtime", "blob_access", "cosmos_access", "mode")
 OPTIONAL_FIELDS = ("network_profile", "workload_type", "memory_mb", "max_instances")
 FIELDS = BASE_FIELDS + OPTIONAL_FIELDS
-TEMPLATES = ("backend.tf.json.j2", "providers.tf.json.j2", "resource.tf.json.j2")
+TEMPLATES = ("backend.tf.j2", "providers.tf.j2", "resource.tf.j2")
 
 
 def read_json(path):
@@ -26,6 +26,10 @@ def read_json(path):
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+
+def hcl_string(value):
+    return json.dumps(value, ensure_ascii=False).replace("${", "$${").replace("%{", "%%{")
 
 
 def match(value, pattern, field):
@@ -173,7 +177,10 @@ def render(args):
         undefined=StrictUndefined,
         autoescape=False,
         keep_trailing_newline=True,
+        trim_blocks=True,
+        lstrip_blocks=True,
     )
+    environment.filters["hcl_string"] = hcl_string
     for template in TEMPLATES:
         output = args.output / template.removesuffix(".j2")
         generated = environment.get_template(template).render(
@@ -184,11 +191,15 @@ def render(args):
             state=state,
             subscription_id=inventory["subscription_id"],
         )
-        write_json(output, json.loads(generated))
+        output.write_text(generated)
         print(f"\nJinja template {template}")
         print((ROOT / "templates" / template).read_text(), end="")
         print(f"\nGenerated {output.name}")
         print(output.read_text(), end="")
+
+    for template in TEMPLATES:
+        legacy_output = args.output / (template.removesuffix(".j2") + ".json")
+        legacy_output.unlink(missing_ok=True)
 
     print(f"\nModule revision {module_sha}")
     for path in sorted(args.module.glob("*.tf")):

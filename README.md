@@ -10,7 +10,7 @@ the platform inventory in `azure/dev.json`.
 1. Harness clones this repository and the immutable revision in
    `module-revision.txt` through the project GitHub connector.
 2. The form inputs become a versioned `request.json`. Jinja renders the
-   Terraform backend, providers, and module call as `.tf.json` files. The
+   Terraform backend, providers, and module call as native `.tf` files. The
    Generate step prints the request, templates, rendered files and exact
    Terraform module source.
 3. Validate initializes the provider and module dependencies and validates
