@@ -1,0 +1,13 @@
+{
+  "terraform": {
+    "backend": {
+      "azurerm": {
+        "resource_group_name": {{ state.resource_group | tojson }},
+        "storage_account_name": {{ state.account | tojson }},
+        "container_name": {{ state.container | tojson }},
+        "key": {{ state.key | tojson }},
+        "use_azuread_auth": true
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "subscription_id": "8ae72343-7bab-4f48-88d0-294356d13348",
+  "tenant_id": "cc9742cd-dcca-4219-abba-51ebf8d39cc6",
+  "resource_group_name": "rg-valley-idp-dev",
+  "location": "westus3",
+  "state_storage": "vbidptf8ae72343",
+  "state_container": "tfstate",
+  "host_storage": "vbidphost8ae72343",
+  "insights_name": "appi-valley-idp-dev",
+  "vnet_name": "vnet-valley-idp-dev",
+  "integration_subnet": "functions-egress",
+  "endpoint_subnet": "private-endpoints",
+  "blob": {
+    "alias": "dev-team-blob",
+    "account": "vbidpblob8ae72343",
+    "container": "team-data"
+  },
+  "cosmos": {
+    "alias": "dev-team-cosmos",
+    "account": "vbidp-cosmos-8ae72343",
+    "database": "appdata",
+    "container": "items"
+  }
+}

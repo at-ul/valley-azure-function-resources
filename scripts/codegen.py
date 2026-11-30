@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Turn validated Harness inputs into a Cardinal-style Terraform JSON root."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_URL = "https://github.com/congr-atul-ations/valley-azure-function-module.git"
+REPO_URL = "https://github.com/congr-atul-ations/valley-azure-function-resources"
+FIELDS = ("application", "dept", "apmnum", "owner", "runtime", "blob_access", "cosmos_access", "mode")
+TEMPLATES = ("backend.tf.json.j2", "providers.tf.json.j2", "resource.tf.json.j2")
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+
+def match(value, pattern, field):
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        raise ValueError(f"Invalid {field}. Use the format defined on the form.")
+    return value
+
+
+def select(value, choices, field):
+    if value not in choices:
+        raise ValueError(f"Invalid {field}. Choose an approved option.")
+    return value
+
+
+def normalize(inputs, inventory):
+    if set(inputs) != set(FIELDS):
+        raise ValueError("Request must contain exactly the fields defined on the form.")
+    app = match(inputs["application"], r"[a-z][a-z0-9-]{1,18}[a-z0-9]", "application")
+    dept = match(inputs["dept"], r"[a-z][a-z0-9-]{1,22}[a-z0-9]", "dept")
+    apmnum = match(inputs["apmnum"], r"APM[0-9]{5,12}", "apmnum")
+    owner = match(inputs["owner"], r"[a-zA-Z][a-zA-Z0-9_@.:-]{2,80}", "owner")
+    mode = select(inputs["mode"], ("validate", "plan", "apply"), "mode")
+    runtime = select(inputs["runtime"], ("python", "node"), "runtime")
+
+    rg_id = f"/subscriptions/{inventory['subscription_id']}/resourceGroups/{inventory['resource_group_name']}"
+    network = f"{rg_id}/providers/Microsoft.Network"
+    storage = f"{rg_id}/providers/Microsoft.Storage/storageAccounts"
+    db = inventory["cosmos"]
+    blob = inventory["blob"]
+    blob_scope = f"{storage}/{blob['account']}/blobServices/default/containers/{blob['container']}"
+    cosmos_account = f"{rg_id}/providers/Microsoft.DocumentDB/databaseAccounts/{db['account']}"
+    cosmos_scope = f"{cosmos_account}/dbs/{db['database']}/colls/{db['container']}"
+    blob_access = select(inputs["blob_access"], ("none", f"{blob['alias']}:read", f"{blob['alias']}:write"), "blob_access")
+    cosmos_access = select(inputs["cosmos_access"], ("none", f"{db['alias']}:read", f"{db['alias']}:write"), "cosmos_access")
+    suffix = hashlib.sha256(f"{inventory['subscription_id']}/dev/{app}".encode()).hexdigest()[:9]
+    values = {
+        "schemaVersion": "1.0",
+        "requestType": "create",
+        "workflow": "azure-functions",
+        "mode": mode,
+        "environment": "dev",
+        "application": {"name": app, "owner": owner},
+        "tags": {"dept": dept, "apmnum": apmnum, "app": app, "environment": "dev", "managed-by": "harness-idp"},
+        "compute": {"name": f"vb-{app}-dev-{suffix}", "runtime": runtime, "hostingPlan": "FC1"},
+        "services": {
+            "applicationInsights": {
+                "enabled": True,
+                "resourceId": f"{rg_id}/providers/Microsoft.Insights/components/{inventory['insights_name']}",
+            },
+            "blob": {"enabled": blob_access != "none"},
+            "cosmos": {"enabled": cosmos_access != "none"},
+        },
+    }
+    platform = {
+        "resource_group_id": rg_id,
+        "resource_group_name": inventory["resource_group_name"],
+        "location": inventory["location"],
+        "host_storage_id": f"{storage}/{inventory['host_storage']}",
+        "insights_name": inventory["insights_name"],
+        "integration_subnet_id": f"{network}/virtualNetworks/{inventory['vnet_name']}/subnets/{inventory['integration_subnet']}",
+        "endpoint_subnet_id": f"{network}/virtualNetworks/{inventory['vnet_name']}/subnets/{inventory['endpoint_subnet']}",
+        "app_dns_zone_id": f"{network}/privateDnsZones/privatelink.azurewebsites.net",
+    }
+    connections = {}
+    if blob_access != "none":
+        access = blob_access.rsplit(":", 1)[1]
+        values["services"]["blob"].update({"resourceId": blob_scope, "access": access})
+        connections["blob"] = {"scope": blob_scope, "url": f"https://{blob['account']}.blob.core.windows.net/{blob['container']}", "access": access}
+    if cosmos_access != "none":
+        access = cosmos_access.rsplit(":", 1)[1]
+        values["services"]["cosmos"].update({"resourceId": cosmos_scope, "access": access})
+        connections["cosmos"] = {
+            "account_id": cosmos_account,
+            "account_name": db["account"],
+            "resource_group": inventory["resource_group_name"],
+            "database": db["database"],
+            "container": db["container"],
+            "access": access,
+        }
+    state = {
+        "resource_group": inventory["resource_group_name"],
+        "account": inventory["state_storage"],
+        "container": inventory["state_container"],
+        "key": f"azure-functions/dev/{app}.tfstate",
+    }
+    return values, platform, connections, state
+
+
+def render(args):
+    inventory = read_json(ROOT / "azure/dev.json")
+    inputs = read_json(args.input) if args.input else {field: os.environ.get(field.upper()) for field in FIELDS}
+    values, platform, connections, state = normalize(inputs, inventory)
+    module_sha = subprocess.check_output(["git", "-C", str(args.module), "rev-parse", "HEAD"], text=True).strip()
+    match(module_sha, r"[a-f0-9]{40}", "module revision")
+    pinned_file = ROOT / "module-revision.txt"
+    if pinned_file.read_text().strip() != module_sha:
+        raise ValueError("Cloned module revision does not match module-revision.txt.")
+    module_source = f"git::{MODULE_URL}?ref={module_sha}"
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_json(args.output / "idp-input.json", inputs)
+    write_json(args.output / "request.json", values)
+    write_json(args.output / "manifest.json", {"moduleSource": module_source, "moduleRevision": module_sha, "stateKey": state["key"]})
+
+    print("Harness form input")
+    print((args.output / "idp-input.json").read_text(), end="")
+    print("Accepted request")
+    print((args.output / "request.json").read_text(), end="")
+
+    environment = Environment(
+        loader=FileSystemLoader(ROOT / "templates"),
+        undefined=StrictUndefined,
+        autoescape=False,
+        keep_trailing_newline=True,
+    )
+    for template in TEMPLATES:
+        output = args.output / template.removesuffix(".j2")
+        generated = environment.get_template(template).render(
+            values=values,
+            module_source=module_source,
+            platform=platform,
+            connections=connections,
+            state=state,
+            subscription_id=inventory["subscription_id"],
+        )
+        write_json(output, json.loads(generated))
+        print(f"\nJinja template {template}")
+        print((ROOT / "templates" / template).read_text(), end="")
+        print(f"\nGenerated {output.name}")
+        print(output.read_text(), end="")
+
+    print(f"\nModule revision {module_sha}")
+    for path in sorted(args.module.glob("*.tf")):
+        print(f"\nModule source {path.name}")
+        print(path.read_text(), end="")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--module", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--input", type=Path)
+    args = parser.parse_args()
+    try:
+        render(args)
+    except (ValueError, OSError) as exc:
+        parser.exit(1, f"Request rejected: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

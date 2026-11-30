@@ -1,0 +1,93 @@
+apiVersion: harness.io/v1
+kind: Workflow
+type: infrastructure
+identifier: Valley_Azure_Function
+name: Create an Azure Function App
+orgIdentifier: Valley_Bank
+projectIdentifier: ValleyBankInfra
+metadata:
+  description: Provision a private development Azure Function App and optionally grant its managed identity access to approved Blob and Cosmos DB containers.
+  tags: [azure, terraform, infrastructure]
+spec:
+  parameters:
+    - title: Function App
+      type: object
+      required: [application, dept, apmnum, owner, runtime]
+      properties:
+        application:
+          title: Application identifier
+          description: 3–20 lowercase letters, digits or hyphens. The workflow adds the dev prefix and unique suffix.
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,18}[a-z0-9]$'
+        dept:
+          title: Department code
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,22}[a-z0-9]$'
+        apmnum:
+          title: Application portfolio ID
+          description: An APM identifier such as APM12345.
+          type: string
+          pattern: '^APM[0-9]{5,12}$'
+        owner:
+          title: Harness catalog owner
+          description: Use the Harness team identifier or owner email for this resource.
+          type: string
+          pattern: '^[a-zA-Z][a-zA-Z0-9_@.:-]{2,80}$'
+        runtime:
+          title: Runtime
+          type: string
+          enum: [python, node]
+          enumNames: [Python 3.12, Node.js 22]
+          default: python
+    - title: Access to existing Azure resources
+      type: object
+      required: [blob_access, cosmos_access]
+      properties:
+        blob_access:
+          title: Blob Storage container
+          type: string
+          enum: [none, 'dev-team-blob:read', 'dev-team-blob:write']
+          enumNames: [No access, Team data container (read), Team data container (read and write)]
+          default: none
+        cosmos_access:
+          title: Cosmos DB for NoSQL container
+          type: string
+          enum: [none, 'dev-team-cosmos:read', 'dev-team-cosmos:write']
+          enumNames: [No access, Application items container (read), Application items container (read and write)]
+          default: none
+    - title: Run the workflow
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          title: Action
+          type: string
+          enum: [validate, plan, apply]
+          enumNames: [Validate generated configuration, Show Terraform plan, Provision and verify]
+          default: validate
+        token:
+          title: Harness authentication
+          type: string
+          ui:widget: password
+          ui:field: HarnessAuthToken
+  steps:
+    - id: provision
+      name: Run the Azure Function provisioning pipeline
+      action: trigger:harness-custom-pipeline
+      input:
+        url: https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/module/ci/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Azure_Function/pipeline-studio/?storeType=INLINE
+        apikey: '${{ parameters.token }}'
+        showOutputVariables: true
+        inputset:
+          application: '${{ parameters.application }}'
+          dept: '${{ parameters.dept }}'
+          apmnum: '${{ parameters.apmnum }}'
+          owner: '${{ parameters.owner }}'
+          runtime: '${{ parameters.runtime }}'
+          blob_access: '${{ parameters.blob_access }}'
+          cosmos_access: '${{ parameters.cosmos_access }}'
+          mode: '${{ parameters.mode }}'
+  output:
+    links:
+      - title: Pipeline execution and step logs
+        url: '${{ steps.provision.output.PipelineUrl }}'
