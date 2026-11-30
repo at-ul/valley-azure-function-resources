@@ -102,11 +102,6 @@ pipeline:
                       source resources-src/scripts/terraform-env.sh
                       terraform -chdir=run/config init -backend=false -input=false
                       terraform -chdir=run/config validate -no-color
-                      if GIT_TERMINAL_PROMPT=0 git -C resources-src ls-remote --exit-code origin HEAD >/dev/null 2>&1; then
-                        echo "Run-step Git authentication is available."
-                      else
-                        echo "Run-step Git authentication is unavailable; native Git Clone succeeded."
-                      fi
               - step:
                   name: Plan and show safe Terraform changes
                   identifier: Plan
@@ -120,14 +115,10 @@ pipeline:
                     envVariables:
                       ARM_TENANT_ID: cc9742cd-dcca-4219-abba-51ebf8d39cc6
                       ARM_SUBSCRIPTION_ID: 8ae72343-7bab-4f48-88d0-294356d13348
-                      MODE: <+pipeline.variables.mode>
                     command: |-
                       set -euo pipefail
                       umask 077
                       source resources-src/scripts/terraform-env.sh
-                      if [ "$MODE" = apply ]; then
-                        GIT_TERMINAL_PROMPT=0 git -C resources-src push --dry-run origin HEAD:refs/heads/main
-                      fi
                       run/venv/bin/python resources-src/scripts/lifecycle.py network "$PWD/run/config"
                       terraform -chdir=run/config init -reconfigure -input=false
                       terraform -chdir=run/config plan -input=false -lock-timeout=5m -out=create.tfplan -no-color > run/plan.log 2>&1 || {
@@ -138,6 +129,31 @@ pipeline:
                       export Changes="$(jq -er '.changes | length' run/config/plan-summary.json)"
                     outputVariables:
                       - name: Changes
+              - step:
+                  name: Prepare generated files for GitHub
+                  identifier: PreparePlanRecord
+                  type: Run
+                  when:
+                    stageStatus: Success
+                    condition: <+pipeline.variables.mode> == "apply"
+                  spec:
+                    shell: Bash
+                    command: |-
+                      bash resources-src/scripts/prepare-publication.sh resources-src run/config plan
+              - step:
+                  name: Publish generated files and plan summary
+                  identifier: PublishPlanRecord
+                  type: DirectPush
+                  when:
+                    stageStatus: Success
+                    condition: <+pipeline.variables.mode> == "apply"
+                  spec:
+                    connectorType: Github
+                    connectorRef: Valley_GitHub
+                    organization: congr-atul-ations
+                    repository: valley-azure-function-resources
+                    codeDirectory: resources-src
+                    branch: main
               - step:
                   name: Apply the saved plan
                   identifier: Apply
@@ -163,7 +179,7 @@ pipeline:
                       }
                       grep -E 'Creation complete|Apply complete' run/apply.log
               - step:
-                  name: Verify Azure and publish generated resource
+                  name: Verify Azure and prepare the catalog resource
                   identifier: Verify
                   type: Run
                   when:
@@ -180,11 +196,25 @@ pipeline:
                       source resources-src/scripts/terraform-env.sh
                       run/venv/bin/python resources-src/scripts/lifecycle.py verify "$PWD/run/config"
                       export FunctionUrl="$(jq -er '"https://" + .functionHostname' run/config/provision-result.json)"
-                      bash resources-src/scripts/publish.sh "$PWD/resources-src" "$PWD/run/config"
+                      bash resources-src/scripts/prepare-publication.sh resources-src run/config verified
                       export ResourceDirectory="https://github.com/congr-atul-ations/valley-azure-function-resources/tree/main/resources/dev/$(jq -er '.application.name' run/config/request.json)"
                     outputVariables:
                       - name: FunctionUrl
                       - name: ResourceDirectory
+              - step:
+                  name: Publish the verified Azure Function resource
+                  identifier: PublishResource
+                  type: DirectPush
+                  when:
+                    stageStatus: Success
+                    condition: <+pipeline.variables.mode> == "apply"
+                  spec:
+                    connectorType: Github
+                    connectorRef: Valley_GitHub
+                    organization: congr-atul-ations
+                    repository: valley-azure-function-resources
+                    codeDirectory: resources-src
+                    branch: main
               - step:
                   name: Register the Function App as an IDP Resource
                   identifier: RegisterResource
