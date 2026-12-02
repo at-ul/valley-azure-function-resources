@@ -7,8 +7,9 @@ scripts, and provisioned Function App records.
 - `azure/bootstrap.sh` prepares the shared development prerequisites.
 - `azure/authorize-provisioner.sh` grants the development runner access
   to the resource group, Terraform state container, and approved storage scopes.
-- `resources/dev/<application>/` contains the generated Terraform configuration,
-  accepted request, plan summary, and verified provision record.
+- `terraform/` contains the onboarded backend, providers, and outputs.
+- On each environment branch, `resources/<environment>/<application>/resource.tf`
+  contains the generated module call. Harness retains the run evidence in its logs.
 
 The [Harness repository](https://github.com/congr-atul-ations/valley-azure-function-harness)
 contains the IDP form, pipeline, and generation scripts. The

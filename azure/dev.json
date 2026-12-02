@@ -1,4 +1,5 @@
 {
+  "environment": "dev",
   "subscription_id": "8ae72343-7bab-4f48-88d0-294356d13348",
   "tenant_id": "cc9742cd-dcca-4219-abba-51ebf8d39cc6",
   "resource_group_name": "rg-valley-idp-dev",
