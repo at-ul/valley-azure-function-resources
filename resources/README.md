@@ -1,7 +1,8 @@
-# Provisioned resources
+# Azure Function configuration
 
-Each provision run publishes its accepted request, three formatted Terraform
-`.tf` files, module revision and safe plan summary under
-`resources/dev/<app-name>/` before apply. After Azure verification, the
-workflow adds the provision result and catalog Resource record. Terraform
-state and binary plans stay outside Git.
+`dev`, `stage`, and `prod` are the IDP branch choices. A request publishes
+`resources/<environment>/<application>/resource.tf` via its feature branch.
+Use the Terraform files under `terraform/` as the baseline for each app
+workspace and that environment's validated `azure/<environment>.json`
+for backend settings. The request, plan, and verification result are logged
+in Harness. The shared Terraform templates are maintained during onboarding.
