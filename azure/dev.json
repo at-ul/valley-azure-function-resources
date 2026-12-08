@@ -12,6 +12,15 @@
   "vnet_name": "vnet-valley-idp-dev",
   "integration_subnet": "functions-egress",
   "endpoint_subnet": "private-endpoints",
+  "app_service": {
+    "network_profile": "valley-dev-app-service-private",
+    "outbound_subnet": "app-service-egress",
+    "outbound_subnet_cidr": "10.83.0.128/26",
+    "monitoring_profile": "valley-dev-telemetry",
+    "log_analytics_workspace": "law-valley-idp-dev",
+    "new_plan_skus": ["B1", "S1", "P1v3"],
+    "existing_plans": {}
+  },
   "blob": {
     "alias": "dev-team-blob",
     "account": "vbidpblob8ae72343",
