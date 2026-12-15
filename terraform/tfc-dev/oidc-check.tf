@@ -3,6 +3,6 @@ data "azurerm_resource_group" "oidc_check" {
 }
 
 output "oidc_check_resource_group" {
-  description = "Resource group read by the workspace's Azure identity."
+  description = "Azure resource group read during the Terraform Cloud OIDC check."
   value       = data.azurerm_resource_group.oidc_check.name
 }
