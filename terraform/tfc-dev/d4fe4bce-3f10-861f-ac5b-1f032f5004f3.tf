@@ -4,7 +4,8 @@ data "azurerm_application_insights" "app_d4fe4bce_3f10_861f_ac5b_1f032f5004f3" {
 }
 
 module "app_d4fe4bce_3f10_861f_ac5b_1f032f5004f3" {
-  source = "git::ssh://git@github.com/at-ul/terraform-azurerm-functionapp.git?ref=c6776ea49fd1e246e0a1b6d0a6d100ef2b9b03f5"
+  source  = "app.terraform.io/Ahead/valley-functionapp/azurerm"
+  version = "1.0.0"
 
   function_app_name   = "vb-uuid-approval-demo-dev-d4fe4bce3f10"
   os_type             = "Linux"
