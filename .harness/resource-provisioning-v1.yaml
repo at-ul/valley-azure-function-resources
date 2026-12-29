@@ -546,7 +546,7 @@ template:
                   method: GET
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
@@ -572,14 +572,14 @@ template:
                   method: GET
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
                   assertion: <+httpResponseCode> == 200 && "<+json.object(httpResponseBody).object.sha>"
                     == "<+pipeline.stages.RequestPR.spec.execution.steps.Compare.output.outputVariables.BaseSha>"
             - step:
-                name: Publish the Harness approval as the GitHub App
+                name: Publish the Harness approval using GitHub OAuth
                 identifier: ApprovedStatus
                 type: Http
                 timeout: 1m
@@ -592,13 +592,12 @@ template:
                   method: POST
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
                   assertion: "<+httpResponseCode> == 201"
-                  requestBody: '{"state":"success","context":"Harness IDP release
-                    approval","description":"Harness approved the displayed PR head
+                  requestBody: '{"state":"success","context":"Harness IDP approval","description":"Harness approved the displayed PR head
                     and base","target_url":"https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/all/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/<+pipeline.identifier>/executions/<+pipeline.executionId>/pipeline"}'
             - step:
                 name: Merge the approved pull request
@@ -620,7 +619,7 @@ template:
                   method: PUT
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
@@ -652,7 +651,7 @@ template:
                   method: GET
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
@@ -674,7 +673,7 @@ template:
                   method: GET
                   headers:
                   - key: Authorization
-                    value: Bearer <+secrets.getValue("valley-github-promotion-app-token")>
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
                   - key: Accept
                     value: application/vnd.github+json
                   inputVariables: []
