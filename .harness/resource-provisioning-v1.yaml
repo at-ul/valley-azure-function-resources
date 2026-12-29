@@ -9,7 +9,7 @@ template:
     variables:
     - name: orchestrator_commit
       type: String
-      value: 1e299c0897693ad36759a1f8f354d79432da8ffd
+      value: 68308f10bae1d3191fda8de6ee4279d4a5ad969d
     - name: environment
       type: String
       value: "<+input>.default(dev).allowedValues(dev)"
