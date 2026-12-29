@@ -110,15 +110,11 @@ spec:
         pattern: ^[a-z][a-z0-9-]{1,22}[a-z0-9]$
       owner:
         title: Owning team
-        description: Select the Harness catalog team responsible for this Function App.
+        description: Select the Harness project group responsible for this Function App.
         type: string
-        ui:field: HarnessOwnerPicker
+        ui:field: HarnessUserGroupPicker
         ui:options:
-          catalogFilter:
-          - kind: Group
-            spec.type: team
           filterByUserMembership: true
-          allowArbitraryValues: false
       os_type:
         title: Operating system
         description: Both operating systems run .NET 10 isolated on Azure Functions 4.
