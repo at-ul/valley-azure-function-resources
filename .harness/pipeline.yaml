@@ -1,0 +1,69 @@
+pipeline:
+  name: Provision Resources V1
+  identifier: Provision_Resources_V1
+  projectIdentifier: ValleyBankInfra
+  orgIdentifier: Valley_Bank
+  template:
+    templateRef: Valley_Resource_Provisioning
+    versionLabel: v1
+    templateInputs:
+      variables:
+      - name: environment
+        type: String
+        value: "<+input>.default(dev).allowedValues(dev)"
+      - name: subscription_id
+        type: String
+        value: "<+input>"
+      - name: resource_group
+        type: String
+        value: "<+input>"
+      - name: resume_request_id
+        type: String
+        description: Leave as new for a fresh request. Use the recorded UUID when
+          restarting an existing request as a new execution.
+        value: "<+input>.default(new)"
+      - name: application
+        type: String
+        value: "<+input>"
+      - name: dept
+        type: String
+        value: "<+input>"
+      - name: source_application
+        type: String
+        value: "<+input>"
+      - name: owner
+        type: String
+        value: "<+input>"
+      - name: os_type
+        type: String
+        value: "<+input>.default(Linux).allowedValues(Linux,Windows)"
+      - name: service_plan
+        type: String
+        value: "<+input>"
+      - name: network_target
+        type: String
+        value: "<+input>"
+      - name: network_profile
+        type: String
+        value: "<+input>"
+      - name: host_storage
+        type: String
+        value: "<+input>"
+      - name: monitoring_profile
+        type: String
+        value: "<+input>"
+      - name: workload_type
+        type: String
+        value: "<+input>.default(unspecified)"
+      - name: blob_access
+        type: String
+        value: "<+input>.default(none)"
+      - name: cosmos_access
+        type: String
+        value: "<+input>.default(none)"
+      - name: operation
+        type: String
+        value: azure_function.create
+      - name: contract_version
+        type: String
+        value: v1
