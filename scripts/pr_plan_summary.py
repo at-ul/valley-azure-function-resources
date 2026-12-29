@@ -74,11 +74,11 @@ def read_plan(run_id, token):
     return get_json(location)  # Signed URL: deliberately do not forward the HCP token.
 
 
-def fetch_summary(pr, sha, github_token, tfc_token):
+def fetch_summary(pr, sha, base, github_token, tfc_token):
     pr_doc = get_json(f"{GH}/repos/{REPO}/pulls/{pr}", github_token)
     if (pr_doc.get("state") != "open" or pr_doc["base"]["ref"] != "dev"
-            or pr_doc["head"]["sha"] != sha or pr_doc["head"]["repo"]["full_name"] != REPO):
-        raise ValueError("PR is not open against dev at the requested commit")
+            or pr_doc["base"]["sha"] != base or pr_doc["head"]["sha"] != sha or pr_doc["head"]["repo"]["full_name"] != REPO):
+        raise ValueError("PR head or dev base no longer matches the request")
     statuses = get_json(f"{GH}/repos/{REPO}/commits/{sha}/status", github_token)["statuses"]
     run_id = run_id_from_status(statuses)
     run = get_json(f"{TFC}/api/v2/runs/{run_id}", tfc_token)
@@ -88,7 +88,7 @@ def fetch_summary(pr, sha, github_token, tfc_token):
     ingress = get_json(f"{TFC}/api/v2/configuration-versions/{cv}/ingress-attributes", tfc_token)
     validate_run(run, ingress, pr, sha)
     plan = read_plan(run_id, tfc_token)
-    return f"PR {pr} | commit {sha} | HCP run {run_id}\n" + summarize(plan)
+    return f"PR {pr} | commit {sha} | base {base} | HCP run {run_id}\n" + summarize(plan)
 
 
 def compact_summary(result):
@@ -108,12 +108,13 @@ def main():
     try:
         pr = int(os.environ["PR_NUMBER"])
         sha = os.environ["PR_SHA"]
-        if pr < 1 or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        base = os.environ["PR_BASE_SHA"]
+        if pr < 1 or any(not re.fullmatch(r"[0-9a-f]{40}", ref) for ref in (sha, base)):
             raise ValueError("Invalid PR number or SHA")
         deadline = time.monotonic() + 900
         while True:
             try:
-                result = fetch_summary(pr, sha, os.environ["GITHUB_TOKEN"], os.environ["TFC_TOKEN"])
+                result = fetch_summary(pr, sha, base, os.environ["GITHUB_TOKEN"], os.environ["TFC_TOKEN"])
                 break
             except ValueError as exc:
                 if str(exc) != "HCP status is missing or is not successful" or time.monotonic() >= deadline:

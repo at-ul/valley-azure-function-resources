@@ -40,15 +40,23 @@ class PrPlanTests(unittest.TestCase):
     def test_fetch_uses_verified_plan_and_excludes_values(self):
         run, ingress = self.run_and_ingress()
         run["data"]["relationships"]["configuration-version"] = {"data": {"id": "cv-ABC"}}
-        pr = {"state": "open", "base": {"ref": "dev"}, "head": {"sha": self.sha, "repo": {"full_name": helper.REPO}}}
+        pr = {"state": "open", "base": {"ref": "dev", "sha": "b" * 40}, "head": {"sha": self.sha, "repo": {"full_name": helper.REPO}}}
         statuses = {"statuses": [{"context": helper.CONTEXT, "state": "success", "target_url":
                     "https://app.terraform.io/app/Ahead/valley-functions-dev/runs/run-ABC"}]}
         plan = {"format_version": "1.2", "resource_changes": [{"mode": "managed", "address": "module.a.resource.b", "change": {"actions": ["update"], "after": {"password": "secret"}}}]}
         with patch.object(helper, "get_json", side_effect=[pr, statuses, run, ingress]), patch.object(helper, "read_plan", return_value=plan):
-            result = helper.fetch_summary(8, self.sha, "github", "tfc")
+            result = helper.fetch_summary(8, self.sha, "b" * 40, "github", "tfc")
         self.assertIn("UPDATE module.a.resource.b", result)
         self.assertNotIn("secret", result)
         self.assertIn("run-ABC", result)
+
+    def test_stale_base_stops_before_loading_plan(self):
+        pr = {"state": "open", "base": {"ref": "dev", "sha": "c" * 40},
+              "head": {"sha": self.sha, "repo": {"full_name": helper.REPO}}}
+        with patch.object(helper, "get_json", return_value=pr) as get:
+            with self.assertRaisesRegex(ValueError, "no longer matches"):
+                helper.fetch_summary(8, self.sha, "b" * 40, "github", "tfc")
+        get.assert_called_once()
 
     def test_summary_survives_whitespace_delimited_output_capture(self):
         result = helper.compact_summary('PR #10 | commit abc\nCreate: 1\nCREATE module.example.resource["some name"]')
