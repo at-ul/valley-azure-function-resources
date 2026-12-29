@@ -77,8 +77,11 @@ def read_plan(run_id, token):
 def fetch_summary(pr, sha, base, github_token, tfc_token):
     pr_doc = get_json(f"{GH}/repos/{REPO}/pulls/{pr}", github_token)
     if (pr_doc.get("state") != "open" or pr_doc["base"]["ref"] != "dev"
-            or pr_doc["base"]["sha"] != base or pr_doc["head"]["sha"] != sha or pr_doc["head"]["repo"]["full_name"] != REPO):
-        raise ValueError("PR head or dev base no longer matches the request")
+            or pr_doc["head"]["sha"] != sha or pr_doc["head"]["repo"]["full_name"] != REPO):
+        raise ValueError("PR head no longer matches the request")
+    target = get_json(f"{GH}/repos/{REPO}/git/ref/heads/dev", github_token)
+    if target["object"]["sha"] != base:
+        raise ValueError("Current dev base no longer matches the request")
     statuses = get_json(f"{GH}/repos/{REPO}/commits/{sha}/status", github_token)["statuses"]
     run_id = run_id_from_status(statuses)
     run = get_json(f"{TFC}/api/v2/runs/{run_id}", tfc_token)
