@@ -131,7 +131,6 @@ spec:
         ui:backstage:
           review:
             show: false
-            mask: true
   - title: Hosting, network, and monitoring
     type: object
     required:
