@@ -6,14 +6,29 @@ import sys
 import time
 from urllib.parse import urlencode
 
-from plan_summary import summarize
-from pr_plan_summary import get_json, read_plan, TFC, WORKSPACE, REPO
+from pr_plan_summary import get_json, TFC, WORKSPACE, REPO
 
 TERMINAL_FAILURE = {"errored", "canceled", "discarded", "force_canceled", "policy_soft_failed"}
 
 
 def relationship(document, name):
     return (document.get("relationships", {}).get(name, {}).get("data") or {}).get("id")
+
+
+def apply_summary(run, token):
+    apply_id = relationship(run, "apply")
+    if not apply_id or not re.fullmatch(r"apply-[A-Za-z0-9]+", apply_id):
+        raise ValueError("Missing or invalid HCP apply ID")
+    record = get_json(f"{TFC}/api/v2/applies/{apply_id}", token)["data"]
+    attrs = record["attributes"]
+    if record["id"] != apply_id or attrs["status"] != "finished":
+        raise ValueError("Expected the completed apply for this run")
+    counts = [attrs[key] for key in ("resource-additions", "resource-changes", "resource-destructions")]
+    if any(type(n) is not int or n < 0 for n in counts):
+        raise ValueError("Invalid HCP apply counts")
+    added, changed, destroyed = counts
+    return (f"Terraform apply summary ({apply_id}):\n"
+            f"Added: {added} | Changed: {changed} | Destroyed: {destroyed}")
 
 
 def main():
@@ -64,7 +79,8 @@ def main():
                 if status in {"applied", "planned_and_finished"}:
                     if status == "planned_and_finished" and run["attributes"].get("has-changes") is not False:
                         raise ValueError(f"Plan finished without an apply: {run_url}")
-                    summary = summarize(read_plan(run_id, token))
+                    summary = (apply_summary(run, token) if status == "applied"
+                               else "No changes. Terraform skipped apply.")
                     print(run_url, status, summary, sep="\n")
                     return 0
             time.sleep(10)
