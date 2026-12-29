@@ -1,8 +1,8 @@
 apiVersion: harness.io/v1
 kind: Workflow
 type: infrastructure
-identifier: Valley_Azure_Function_TFC
-name: Create an Azure Function App
+identifier: Valley_Azure_Function_V1
+name: Create an Azure Function App (v1)
 owner: user:account/atul.tiwari@ahead.com
 orgIdentifier: Valley_Bank
 projectIdentifier: ValleyBankInfra
@@ -310,7 +310,7 @@ spec:
     name: Run the Azure Function provisioning pipeline
     action: trigger:harness-custom-pipeline
     input:
-      url: https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/module/idp-admin/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Azure_Function_TFC/pipeline-studio/?storeType=REMOTE&connectorRef=Valley_GitHub_At_Ul&repoName=valley-azure-function-resources&branch=hardening%2Fharness-release
+      url: https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/module/idp-admin/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Resources_V1/pipeline-studio/?storeType=REMOTE&connectorRef=Valley_GitHub_At_Ul&repoName=valley-azure-function-resources&branch=hardening%2Fharness-release
       apikey: ${{ parameters.token }}
       showOutputVariables: true
       inputset:
