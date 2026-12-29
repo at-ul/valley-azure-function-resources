@@ -2,17 +2,17 @@ apiVersion: harness.io/v1
 kind: Workflow
 type: infrastructure
 identifier: Valley_Azure_Function_TFC
-name: Create an Azure Function App with a Harness approval
+name: Create an Azure Function App
 owner: user:account/atul.tiwari@ahead.com
 orgIdentifier: Valley_Bank
 projectIdentifier: ValleyBankInfra
 spec:
   output:
     links:
-    - title: Pipeline execution and step logs
+    - title: View request status and pipeline execution
       url: ${{ steps.provision.output.PipelineUrl }}
   parameters:
-  - title: Function App
+  - title: Application and placement
     type: object
     required:
     - application
@@ -23,10 +23,11 @@ spec:
     - source_application
     - owner
     - os_type
+    - token
     properties:
       environment:
         title: Environment
-        description: Development only. The Azure inventory snapshot refreshes on demand after 30 seconds; selections are checked live before provisioning.
+        description: This workflow provisions Function Apps in the development environment.
         type: string
         enum:
         - dev
@@ -34,14 +35,14 @@ spec:
         - Development
         default: dev
       source_application:
-        title: Existing Azure application
-        description: The selected application determines the existing Azure resources available below.
+        title: Application
+        description: Select the existing application that will own this Function App.
         type: string
         ui:field: CustomField
         ui:options:
           fieldType: dropdown
-          title: Existing Azure application
-          description: "The selected application determines the existing Azure resources available below. A spinner appears while Azure results load."
+          title: Application
+          description: "Select the existing application that will own this Function App."
           placeholder: Select from live Azure results
           dependsOn: [environment]
           allowCustomValue: false
@@ -62,7 +63,7 @@ spec:
         ui:options:
           fieldType: dropdown
           title: Azure subscription
-          description: "Select the approved subscription for this Function App. A spinner appears while Azure results load."
+          description: "Select the approved subscription for this Function App."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -83,7 +84,7 @@ spec:
         ui:options:
           fieldType: dropdown
           title: Resource group
-          description: "Select the existing resource group for this Function App. A spinner appears while Azure results load."
+          description: "Select the existing resource group for this Function App."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -104,13 +105,20 @@ spec:
         pattern: ^[a-z][a-z0-9-]{1,18}[a-z0-9]$
       dept:
         title: Department code
+        description: Enter the department code used on your application’s Azure resources.
         type: string
         pattern: ^[a-z][a-z0-9-]{1,22}[a-z0-9]$
       owner:
-        title: Harness catalog owner
-        description: Use the Harness team identifier or owner email for this resource.
+        title: Owning team
+        description: Select the Harness catalog team responsible for this Function App.
         type: string
-        pattern: ^[a-zA-Z][a-zA-Z0-9_@.:-]{2,80}$
+        ui:field: HarnessOwnerPicker
+        ui:options:
+          catalogFilter:
+          - kind: Group
+            spec.type: team
+          filterByUserMembership: true
+          allowArbitraryValues: false
       os_type:
         title: Operating system
         description: Both operating systems run .NET 10 isolated on Azure Functions 4.
@@ -119,7 +127,16 @@ spec:
         - Linux
         - Windows
         default: Linux
-  - title: Hosting, networking, and monitoring
+      token:
+        title: Harness authentication
+        type: string
+        ui:widget: password
+        ui:field: HarnessAuthToken
+        ui:backstage:
+          review:
+            show: false
+            mask: true
+  - title: Hosting, network, and monitoring
     type: object
     required:
     - service_plan
@@ -142,14 +159,14 @@ spec:
         - New Standard S1
         - New Premium v3 P1v3
       network_target:
-        title: Existing Function App network profile source
-        description: Pick an existing Function App from the selected application and environment; its approved private endpoint and integration subnet are reused.
+        title: Function App to copy network settings from
+        description: Select the existing Function App whose ingress and egress network settings this request will use.
         type: string
         ui:field: CustomField
         ui:options:
           fieldType: dropdown
-          title: Existing Function App network profile source
-          description: "Pick an existing Function App from the selected application and environment; its approved private endpoint and integration subnet are reused. A spinner appears while Azure results load."
+          title: Function App to copy network settings from
+          description: "Select the existing Function App whose ingress and egress network settings this request will use."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -170,7 +187,7 @@ spec:
         ui:options:
           fieldType: dropdown
           title: Network profile
-          description: "Private endpoint for ingress and a delegated App Service subnet for egress. A spinner appears while Azure results load."
+          description: "Private endpoint for ingress and a delegated App Service subnet for egress."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment, network_target]
           allowCustomValue: false
@@ -191,7 +208,7 @@ spec:
         ui:options:
           fieldType: dropdown
           title: Functions host storage account
-          description: "The Function App uses managed identity to connect to this existing account. A spinner appears while Azure results load."
+          description: "The Function App uses managed identity to connect to this existing account."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -212,7 +229,7 @@ spec:
         ui:options:
           fieldType: dropdown
           title: Monitoring profile
-          description: "Select the existing Application Insights instance and Log Analytics workspace. A spinner appears while Azure results load."
+          description: "Select the existing Application Insights instance and Log Analytics workspace."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -238,23 +255,22 @@ spec:
         - Event or queue
         description: Records the intended workload for operators. Your deployment
           defines the actual trigger and bindings.
-  - title: Access to existing Azure resources
+  - title: Optional data access
     type: object
     required:
     - blob_access
     - cosmos_access
     properties:
       blob_access:
-        title: Blob Storage container
-        description: Optional application data access via the Function App managed
-          identity.
+        title: Blob Storage container and access level
+        description: Select a container and access level, or leave No access.
         type: string
         default: none
         ui:field: CustomField
         ui:options:
           fieldType: dropdown
-          title: Blob Storage container
-          description: "Optional application data access via the Function App managed identity. A spinner appears while Azure results load."
+          title: Blob Storage container and access level
+          description: "Select a container and access level, or leave No access."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -268,16 +284,15 @@ spec:
             valueSelector: value
             labelSelector: label
       cosmos_access:
-        title: Cosmos DB for NoSQL container
-        description: Optional application data access via the Function App managed
-          identity.
+        title: Cosmos DB container and access level
+        description: Select a container and access level, or leave No access.
         type: string
         default: none
         ui:field: CustomField
         ui:options:
           fieldType: dropdown
-          title: Cosmos DB for NoSQL container
-          description: "Optional application data access via the Function App managed identity. A spinner appears while Azure results load."
+          title: Cosmos DB container and access level
+          description: "Select a container and access level, or leave No access."
           placeholder: Select from live Azure results
           dependsOn: [source_application, environment]
           allowCustomValue: false
@@ -290,16 +305,6 @@ spec:
             arraySelector: items
             valueSelector: value
             labelSelector: label
-  - title: Run the workflow
-    type: object
-    required:
-    - token
-    properties:
-      token:
-        title: Harness authentication
-        type: string
-        ui:widget: password
-        ui:field: HarnessAuthToken
   steps:
   - id: provision
     name: Run the Azure Function provisioning pipeline
@@ -326,8 +331,10 @@ spec:
         blob_access: ${{ parameters.blob_access }}
         cosmos_access: ${{ parameters.cosmos_access }}
 metadata:
-  description: Generate Terraform from live Azure selections and open a GitHub pull request. Review the HCP Terraform plan in Harness. Approval merges the PR to dev, where HCP Terraform plans and applies automatically.
+  description: Request a private Azure Function App in development. Choose its application, hosting, network, and any data access, then review the request before submitting it for approval in Harness.
   tags:
+  - azure-function-create
+  - contract-v1
   - azure
   - terraform
   - infrastructure
