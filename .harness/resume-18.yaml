@@ -1,0 +1,228 @@
+pipeline:
+  name: Resume approved PR 18
+  identifier: Resume_Approved_18
+  orgIdentifier: Valley_Bank
+  projectIdentifier: ValleyBankInfra
+  stages:
+    - stage:
+        name: Merge the approved request to dev
+        identifier: MergeApproved
+        type: Custom
+        spec:
+          execution:
+            steps:
+            - step:
+                name: Serialize merges to dev
+                identifier: QueueDevMerge
+                type: Queue
+                timeout: 8m
+                spec:
+                  key: at-ul/valley-azure-function-resources/dev
+                  scope: Stage
+            - step:
+                name: Check HCP Terraform VCS auto-apply configuration
+                identifier: CheckVCS
+                type: Http
+                timeout: 2m
+                spec:
+                  url: https://app.terraform.io/api/v2/workspaces/ws-QGv7486XWB52gpvY
+                  method: GET
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("ahead-tfc")>
+                  - key: Accept
+                    value: application/vnd.api+json
+                  assertion: <+httpResponseCode> == 200 && <+json.object(httpResponseBody).data.attributes.get("auto-apply")>
+                    == true && "<+json.object(httpResponseBody).data.attributes.get("vcs-repo").branch>"
+                    == "dev" && "<+json.object(httpResponseBody).data.attributes.get("vcs-repo").identifier>"
+                    == "at-ul/valley-azure-function-resources"
+            - step:
+                name: Verify the approved pull request head
+                identifier: ReadPullRequest
+                type: Http
+                timeout: 1m
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/pulls/18
+                  method: GET
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: <+httpResponseCode> == 200 && "<+json.object(httpResponseBody).base.ref>"
+                    == "dev" && "<+json.object(httpResponseBody).head.sha>" == "f0197cf9415e710e17c69bf08856b6350c42dc3b"
+                    && (<+json.object(httpResponseBody).merged> == true || "<+json.object(httpResponseBody).state>"
+                    == "open")
+                  outputVariables:
+                  - name: Merged
+                    type: String
+                    value: "<+json.object(httpResponseBody).merged>"
+            - step:
+                name: Verify the current dev ref still matches the approved base
+                identifier: VerifyCurrentBase
+                type: Http
+                timeout: 1m
+                when:
+                  stageStatus: Success
+                  condition: <+execution.steps.ReadPullRequest.output.outputVariables.Merged>
+                    == "false"
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/git/ref/heads/dev
+                  method: GET
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: <+httpResponseCode> == 200 && "<+json.object(httpResponseBody).object.sha>"
+                    == "c278757033811c72fc1dba050de385864395b8a5"
+            - step:
+                name: Publish the Harness approval using GitHub OAuth
+                identifier: ApprovedStatus
+                type: Http
+                timeout: 1m
+                when:
+                  stageStatus: Success
+                  condition: <+execution.steps.ReadPullRequest.output.outputVariables.Merged>
+                    == "false"
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/statuses/f0197cf9415e710e17c69bf08856b6350c42dc3b
+                  method: POST
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: "<+httpResponseCode> == 201"
+                  requestBody: '{"state":"success","context":"Harness IDP approval","description":"Harness approved the displayed PR head
+                    and base","target_url":"https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/all/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Resources_V1/executions/m6UW6WO5QN2K4Bnj66eF7g/pipeline"}'
+            - step:
+                name: Merge the approved pull request
+                identifier: MergePullRequest
+                type: Http
+                timeout: 1m
+                when:
+                  stageStatus: Success
+                  condition: <+execution.steps.ReadPullRequest.output.outputVariables.Merged>
+                    == "false"
+                failureStrategies:
+                - onFailure:
+                    errors:
+                    - AllErrors
+                    action:
+                      type: Ignore
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/pulls/18/merge
+                  method: PUT
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: "<+httpResponseCode> == 200 && <+json.object(httpResponseBody).merged>
+                    == true"
+                  requestBody: '{"sha":"f0197cf9415e710e17c69bf08856b6350c42dc3b","merge_method":"merge"}'
+            - step:
+                name: Read the authoritative merge result
+                identifier: ReadMergeResult
+                type: Http
+                timeout: 1m
+                failureStrategies:
+                - onFailure:
+                    errors:
+                    - AllErrors
+                    action:
+                      type: Retry
+                      spec:
+                        retryCount: 3
+                        retryIntervals:
+                        - 3s
+                        - 6s
+                        - 12s
+                        onRetryFailure:
+                          action:
+                            type: MarkAsFailure
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/pulls/18
+                  method: GET
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: <+httpResponseCode> == 200 && <+json.object(httpResponseBody).merged>
+                    == true && "<+json.object(httpResponseBody).base.ref>" == "dev"
+                    && "<+json.object(httpResponseBody).head.sha>" == "f0197cf9415e710e17c69bf08856b6350c42dc3b"
+                    && <+json.object(httpResponseBody).merge_commit_sha.matches("[0-9a-f]{40}")>
+                  outputVariables:
+                  - name: MergeSha
+                    type: String
+                    value: "<+json.object(httpResponseBody).merge_commit_sha>"
+            - step:
+                name: Verify the merge has the approved base and head
+                identifier: VerifyMergeCommit
+                type: Http
+                timeout: 1m
+                spec:
+                  url: https://api.github.com/repos/at-ul/valley-azure-function-resources/git/commits/<+execution.steps.ReadMergeResult.output.outputVariables.MergeSha>
+                  method: GET
+                  headers:
+                  - key: Authorization
+                    value: Bearer <+secrets.getValue("harnessoauthaccesstoken_github_1796866779571")>
+                  - key: Accept
+                    value: application/vnd.github+json
+                  inputVariables: []
+                  assertion: <+httpResponseCode> == 200 && <+json.object(httpResponseBody).parents.size()>
+                    == 2 && "<+json.object(httpResponseBody).parents[0].sha>" == "c278757033811c72fc1dba050de385864395b8a5"
+                    && "<+json.object(httpResponseBody).parents[1].sha>" == "f0197cf9415e710e17c69bf08856b6350c42dc3b"
+        timeout: 10m
+        when:
+          pipelineStatus: Success
+    - stage:
+        name: Report the HCP Terraform deployment
+        identifier: MergePlan
+        type: IDP
+        timeout: 40m
+        spec:
+          cloneCodebase: false
+          caching:
+            enabled: false
+            paths: []
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec:
+              size: small
+          execution:
+            steps:
+            - step:
+                name: Clone the reviewed orchestration code
+                identifier: CloneHarness
+                type: GitClone
+                timeout: 5m
+                spec:
+                  connectorRef: Valley_GitHub_At_Ul
+                  repoName: valley-azure-function-resources
+                  cloneDirectory: harness-src
+                  build:
+                    type: commitSha
+                    spec:
+                      commitSha: "25b2776b950bb05e74b499096cd67e87c7265fc3"
+            - step:
+                name: Track the GitHub-triggered HCP run
+                identifier: FindRun
+                type: Run
+                timeout: 35m
+                spec:
+                  shell: Bash
+                  envVariables:
+                    MERGE_SHA: "<+pipeline.stages.MergeApproved.spec.execution.steps.ReadMergeResult.output.outputVariables.MergeSha>"
+                    TFC_TOKEN: <+secrets.getValue("ahead-tfc")>
+                  command: python3 harness-src/scripts/merged_run.py
