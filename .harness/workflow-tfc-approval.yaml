@@ -305,26 +305,26 @@ spec:
     name: Run the Azure Function provisioning pipeline
     action: trigger:harness-custom-pipeline
     input:
-      url: https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/module/idp-admin/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Resources_V1/pipeline-studio/?storeType=REMOTE&connectorRef=Valley_GitHub_At_Ul&repoName=valley-azure-function-resources&branch=hardening%2Fharness-release
+      url: https://app.harness.io/ng/account/0Z0vv0uwRoax_oZ62jBFfg/module/idp-admin/orgs/Valley_Bank/projects/ValleyBankInfra/pipelines/Provision_Resources_V1/pipeline-studio/?storeType=REMOTE&connectorRef=Valley_GitHub_At_Ul&repoName=valley-azure-function-resources&branch=feat%2Fidp-function-form-v1
       apikey: ${{ parameters.token }}
       showOutputVariables: true
       inputset:
-        environment: ${{ parameters.environment }}
-        subscription_id: ${{ parameters.subscription_id }}
-        resource_group: ${{ parameters.resource_group }}
-        application: ${{ parameters.application }}
-        dept: ${{ parameters.dept }}
-        source_application: ${{ parameters.source_application }}
-        owner: ${{ parameters.owner }}
-        os_type: ${{ parameters.os_type }}
-        service_plan: ${{ parameters.service_plan }}
-        network_target: ${{ parameters.network_target }}
-        network_profile: ${{ parameters.network_profile }}
-        host_storage: ${{ parameters.host_storage }}
-        monitoring_profile: ${{ parameters.monitoring_profile }}
-        workload_type: ${{ parameters.workload_type }}
-        blob_access: ${{ parameters.blob_access }}
-        cosmos_access: ${{ parameters.cosmos_access }}
+        pipeline.variables.environment: ${{ parameters.environment }}
+        pipeline.variables.subscription_id: ${{ parameters.subscription_id }}
+        pipeline.variables.resource_group: ${{ parameters.resource_group }}
+        pipeline.variables.application: ${{ parameters.application }}
+        pipeline.variables.dept: ${{ parameters.dept }}
+        pipeline.variables.source_application: ${{ parameters.source_application }}
+        pipeline.variables.owner: ${{ parameters.owner }}
+        pipeline.variables.os_type: ${{ parameters.os_type }}
+        pipeline.variables.service_plan: ${{ parameters.service_plan }}
+        pipeline.variables.network_target: ${{ parameters.network_target }}
+        pipeline.variables.network_profile: ${{ parameters.network_profile }}
+        pipeline.variables.host_storage: ${{ parameters.host_storage }}
+        pipeline.variables.monitoring_profile: ${{ parameters.monitoring_profile }}
+        pipeline.variables.workload_type: ${{ parameters.workload_type }}
+        pipeline.variables.blob_access: ${{ parameters.blob_access }}
+        pipeline.variables.cosmos_access: ${{ parameters.cosmos_access }}
 metadata:
   description: Request a private Azure Function App in development. Choose its application, hosting, network, and any data access, then review the request before submitting it for approval in Harness.
   tags:
